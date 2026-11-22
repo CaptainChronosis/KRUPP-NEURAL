@@ -1,0 +1,60 @@
+// Six interior sound-producing circuits controlled by the physical vectors
+// in the same 176.4 kHz Faust instance as the four acoustic reference bodies.
+import("stdfaust.lib");
+pole(f,t,g)=pm.modeFilter(min(.43*ma.SR,max(24,f)),max(.025,t),g);
+bank(u,last,n,key,r,impact,gate,l4,l5,l6,l7,l8,l9,m0,m1,m2,s0,s1,s2,
+     b0,b1,b2,v0,v1,v2)=p4*wood+p5*glass+p6*fiddle+p7*reed+p8*tine+p9*pipe with {
+    // Divide coupling between the incident force and the pick-up. Their
+    // product on a stationary linear body is its calibrated material weight.
+    p4=sqrt(l4);p5=sqrt(l5);p6=sqrt(l6);p7=sqrt(l7);p8=sqrt(l8);p9=sqrt(l9);
+    // A membrane connection inside the bowed bridge is normalized at its
+    // peak. It has physical memory without multiplying two resonator gains.
+    rad(f,q,src)=src:fi.resonbp(min(.43*ma.SR,max(24,f)),q,1/q);
+    // The modal branches are impulse-normalized. A periodic source can pump
+    // the same mode once per cycle. A loaded bridge admits less incident
+    // work; its residual pressure is the difference across one round trip.
+    // At ordinary stored energy the incident force is unchanged. Releasing
+    // the gate never mutes the stored modal state or the room radiation.
+    travel=de.fdelay(8192,min(8190,max(2,ma.SR/key)),u);
+    stored=last:an.amp_follower_ud(.0015,.055);
+    over=max(0,(stored-1.35)/.58);
+    // Detect a coherent periodic drive before the bridge becomes audible
+    // in the shared pickup. Incoherent mallet energy passes this inlet.
+    avg(src)=src:si.smooth(ba.tau2pole(.018));
+    power=avg(u*u);
+    same=max(0,min(1,(.70-avg((u-travel)*(u-travel))/(power+avg(travel*travel)+1e-12))/.45));
+    pump=same*max(0,(sqrt(power)-.00155)/.00185);
+    admit=1/(1+over*over+pump*pump);
+    force=admit*u+(1-admit)*.22*(u-travel);
+    mallet=p4*force:fi.lowpass(2,min(14000,(1180+5*n+890*impact)*pow(2,.92*s2)));
+    wood=.074*((mallet:pole(n,(.57+.18*r)*pow(2,.91*s1),.94))+
+               (mallet:pole(n*(3.94+.61*s0),.26*pow(2,.64*s1),.48*pow(2,.75*s2)))+
+               (mallet:pole(n*(9.23+1.34*s0),.11*pow(2,.49*s1),.18*pow(2,s2)))+
+               (mallet:pole(n*(1.76+.14*s0),.14,.15)));
+    tineDrive=p8*force:fi.lowpass(2,min(15000,(2030+5*n)*pow(2,.86*m2)));
+    tine=.071*((tineDrive:pole(n,(.88+.34*r)*pow(2,1.05*m1),.77))+
+               (tineDrive:pole(n*(2.39+.53*m0),.65*pow(2,.74*m1),.40*pow(2,.50*m2)))+
+               (tineDrive:pole(n*(5.36+.95*m0),.36*pow(2,.54*m1),.21*pow(2,.64*m2)))+
+               (tineDrive:pole(n*(1.010+.002*m0),.74*pow(2,.89*m1),.19)));
+    velocity=last:fi.highpass(1,50):fi.lowpass(1,1960);
+    press(p)=p*force:fi.lowpass(1,min(15000,4800*pow(2,.54*b2)));
+    slip(p)=press(p)*(1+gate*(.26+.14*r+.13*b2)*velocity/(.064+abs(velocity)));
+    glass=.091*((slip(p5):pole(n,(.96+.26*r)*pow(2,b1),.91))+
+                (slip(p5):pole(n*(2.71+.29*b0),.94*pow(2,.61*b1),.32*pow(2,.60*b2)))+
+                (slip(p5):pole(n*(5.08+.52*b0),.58*pow(2,.54*b1),.19*pow(2,.72*b2))));
+    string=(slip(p6):pole(n,.65*pow(2,.80*b1),.76))+
+           (slip(p6):pole(n*(2+.021*b0),.49*pow(2,.62*b1),.42))+
+           (slip(p6):pole(n*(3.011+.041*b0),.36*pow(2,.49*b1),.32));
+    fiddle=.088*(string+.46*rad(n*(1.61+.39*s0),2.5*pow(2,.66*s1),string)+
+                 (.36+.15*s2)*rad(n*(2.15+.22*s0),2.2*pow(2,.53*s1),string));
+    flow(p)=(p*force:fi.lowpass(1,min(16000,4850*pow(2,.78*v2))))*
+         (1+(.22+.10*r)*gate*velocity/(.047+abs(velocity)));
+    reed=.084*((flow(p7):pole(n,(.24+.14*r)*pow(2,.84*v1),.77))+
+               (flow(p7):pole(n*(2.01+.04*v0),.19*pow(2,.68*v1),.31*pow(2,.73*v2)))+
+               (flow(p7):pole(n*(3+.065*v0),.16*pow(2,.54*v1),.47*pow(2,.50*v0)))+
+               (flow(p7):pole(n*(4.93+.32*v0),.12,.22*pow(2,.84*v2))));
+    pipe=.092*((flow(p9):pole(n,(.40+.11*r)*pow(2,1.13*v1),.83))+
+               (flow(p9):pole(n*(2.98+.16*v0),.31*pow(2,.89*v1),.57*pow(2,.61*v2)))+
+               (flow(p9):pole(n*(5+.29*v0),.21*pow(2,.66*v1),.31*pow(2,.87*v2)))+
+               (flow(p9):pole(n*(7.02+.38*v0),.14,.16*pow(2,v2))));
+};

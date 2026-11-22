@@ -1,0 +1,50 @@
+// Original harmonic glottal-flow source and parallel oral radiation.
+// The keyed exciter supplies lung pressure and turbulent aspiration. The
+// separate pitch clock follows its key. The six physical specimen ranks
+// select individually measured tract frequencies independent of register.
+import("stdfaust.lib");
+v=library("vocal_measured.lib");
+rad=library("vocal_radiation.lib");
+
+sound(u,exchange,note,r,impact,gate,sag,v0,v1,v2,x,y)=voiced with {
+    slot=min(5,max(0,2.5*(v0+1)));
+    bary(k)=max(0,1-abs(slot-k));
+    w(k)=bary(k)*bary(k)*(3-2*bary(k));
+    morph(fun)=sum(k,6,w(k)*fun(k));
+    oral(i)=exp(morph(v.logPole(i)))*pow(2,.018*v1);
+    width(i)=exp(morph(v.logWidth(i)))*pow(2,.16*v1);
+    gain(i)=pow(10,.05*morph(v.peak(i)));
+    // A pressure-controlled Rosenberg opening/closing cycle. Its analytical
+    // derivative radiates at the lips. The source is silent if either the
+    // external force or key pressure is absent; it never starts itself.
+    breathPower=sqrt(max(0,u*u:si.smooth(ba.tau2pole(.014))));
+    lung=min(1.15,165*breathPower)*(gate:si.smooth(ba.tau2pole(.013)));
+    hot=min(1,max(0,(r-.27)/.73));
+    opened=min(.83,max(.40,morph(v.openQuotient)+.035*v2-.065*hot+.025*(1-gate)));
+    rise=opened*min(.88,max(.62,morph(v.openSkew)+.022*v2+.025*hot));
+    close=opened-rise;
+    phase=os.phasor(1,note);
+    opening=.5*ma.PI*sin(ma.PI*phase/rise)/rise;
+    shutting=-.5*ma.PI*sin(.5*ma.PI*(phase-rise)/close)/close;
+    derivative=select2(phase<rise,select2(phase<opened,0,shutting),opening);
+    // A little of the *same* FM-1 aspiration enters the glottis at its only
+    // open phase. Mild registered closure colour changes the higher partials.
+    aspiration=(u:fi.highpass(2,3100))*(.65+.65*hot)*max(0,sin(ma.PI*min(1,phase/opened)));
+    source=lung*(.31*derivative)+4.8*aspiration+
+          .055*exchange+.015*(u:fi.highpass(1,90));
+    roundPole(i)=fi.resonbp(oral(i),oral(i)/width(i),gain(i)*width(i)/oral(i));
+    // A parallel radiation bank keeps the independent measured formant
+    // amplitudes accessible, including F2 of /i/ and the low pair in /u/.
+    // Central widths stay broad enough to carry more than a single harmonic.
+    vowels=source <: par(i,4,roundPole(i)) :> _;
+    fundamental=source:fi.lowpass(2,520);
+    pole(i)=fi.tf2(1+aa+bb,0,0,aa,bb) with {
+        rad=exp(-1*ma.PI*width(i)/ma.SR);
+        aa=-2*rad*cos(2*ma.PI*oral(i)/ma.SR);bb=rad*rad;
+    };
+    cascade=source:pole(0):pole(1):pole(2):pole(3);
+    radiation(i)=fi.peak_eq(morph(rad.level(i)),oral(i),max(180.,1.8*width(i)));
+    shade=pow(10,.05*morph(rad.level(4)));
+    lips=fi.tf1s(shade,1,1,2*ma.PI*sqrt(oral(1)*oral(2))*sqrt(shade));
+    voiced=v.level*(vowels+.075*fundamental+.045*cascade) : seq(i,4,radiation(i)) : lips : fi.dcblockerat(25);
+};

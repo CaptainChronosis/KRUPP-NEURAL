@@ -1,0 +1,56 @@
+// Atlas 32 subtracts 4.79 extra fractional samples of waveguide boundary delay at 176.4 kHz.
+// One friction waveguide radiates through a continuous choice of bodies.
+// Zero geometry offsets give the original bridge, violin body and wolf string.
+import("stdfaust.lib");
+
+bow(force,exchange,note,r,impact,gate,sag,geometry,material,contact)=
+    1.65*(.22*radiator+.044*overbow*overbow*wolf*wolfShare) with {
+    // Keep the played string as the pitched body. Extreme pressure can excite
+    // a wolf string below it without replacing the keyboard's fundamental.
+    overbow=max(0,(r-32./127.)/(1-32./127.));
+    pos(v)=min(1,max(0,v/.86));
+    bass=pos(-geometry); pont=pos(geometry);
+    glass=pos(-material); girder=pos(material); sympathetic=pos(contact);
+    total=bass+pont+glass+girder+sympathetic;
+    divisor=max(1,total);
+    ordinary=max(0,1-total);
+    beam=(glass+girder)/divisor;
+    hard=pont/divisor;
+    bassShare=bass/divisor;
+    csmall=min(0,contact);
+    bounded(v)=v/(1+abs(v));
+    speed=(gate*(.21-.034*bassShare-.022*beam+.012*csmall)+.012*force+.040*exchange)
+        : si.smooth(ba.tau2pole(.027+.023*bassShare+.042*glass/divisor));
+    point=max(.035,.19-.06*r-.106*hard+.108*bassShare+.040*csmall);
+    string(f,press,velocity)=pm.endChain(pm.chain(pm.violinNuts :
+        pm.stringSegment(12,slength*point) : pm.violinBow(press,velocity) :
+        pm.stringSegment(12,slength*(1-point)) : pm.violinBridge : pm.out))
+        with {slength=max(.055,pm.f2l(f)-pm.speedOfSound*11.79/ma.SR);};
+    wire=string(note,min(.98,.33+.39*r+.09*sag+.14*hard+.065*bassShare+.075*csmall),speed);
+    wolf=string(note*(.497-.013*r),.53+.37*r,.66*speed+.025*bounded(wire)*r);
+    wolfShare=1-.82*beam-.60*sympathetic/divisor;
+    peak(f,q,g)=fi.resonbp(min(17500,f),q,g/q);
+    wood=wire <: *(.50),peak(285,3.1,.32),peak(460,3.8,.43),peak(575,3.5,.42),peak(2370,2,.34) :> _;
+    // A wider, bass radiating plate and a less brilliant bridge.
+    deep=(wire:fi.lowpass(2,850+220*r)) <: *(.4),peak(115,2.2,.88),peak(231,2.9,1.55),peak(392,4,.90) :> _;
+    // Bow close to the bridge and emphasize the bridge hill.
+    bridge=wire <: *(.12),peak(1290,1.8,1.65),peak(2780,2.2,1.6),peak(4270,2.6,.72) :> _;
+    // The glass retains the low rim mode; transient force excites the other
+    // nonharmonic bending modes before the bowed drive settles.
+    contactForce=wire+.055*force+.035*exchange;
+    // Glass rubbing follows the keyed contact's fundamental. At upper
+    // registers the wooden string can settle into another stick-slip regime,
+    // so its bridge supplies only a small sympathetic contribution here.
+    rimDrive=108*force+.018*wire+exchange;
+    rim=rimDrive <: peak(note,32,1.14),peak(2.37*note,22,.07),peak(4.18*note,18,.03) :> _;
+    beamRadiation=contactForce <: peak(note,4.8,.32),peak(2.685*note,8,1.1),
+        peak(5.15*note,11,1.65),peak(8.86*note,9,1.49),peak(13.1*note,8,.85) :> _;
+    // A sympathetic string a fifth above the bowed string shares its onset
+    // but has its own delay loop and release.
+    fifth=string(1.4983*note,.42+.25*r,.74*speed+.009*bounded(wire));
+    paired=.84*wood+.28*(fifth:fi.lowpass(2,4200));
+    // Fixed radiation sensitivities measured on two train-only notes at
+    // nominal recurrence. They apply to every key, velocity and gesture.
+    radiator=ordinary*wood+(bass*deep+.76*pont*bridge+glass*rim+
+        1.58*girder*beamRadiation+sympathetic*paired)/divisor;
+};

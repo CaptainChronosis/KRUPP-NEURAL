@@ -1,0 +1,37 @@
+regmode=library("register_mode.lib");
+// A keyed steel bar on two soft supports. The first flexion stays at the
+// played frequency. The higher flexional modes take their spacing from a
+// rectangular free-free beam, moving modestly with undercut and contact.
+import("stdfaust.lib");
+
+bar(force,exchange,f0,r,impact,tune,decay,contact)=sum(i,10,bend(i))+.026*r*r*duplex with {
+    // Ratios of successive transverse bending frequencies (beta_n^2)
+    // plus one weak lateral family. Deliberately avoid a dense shell spectrum.
+    barRatio(i)=ba.take(i+1,(1.,2.65,5.10,8.933,13.343,18.635,24.809,31.865,2.42,4.89));
+    bellRatio(i)=ba.take(i+1,(1.,1.914,2.376,2.864,3.351,4.133,5.215,6.065,1.009,4.168));
+    pipeRatio(i)=ba.take(i+1,(1.,1.997,3.012,4.021,5.053,6.083,8.126,10.208,2.756,5.395));
+    bronze=max(0,-tune);cavity=max(0,tune);
+    mix(a,b,d)=a+(b-a)*bronze+(d-a)*cavity;
+    levels(i)=mix(ba.take(i+1,(1.,.47,.225,.063,.025,.009,.004,.002,.047,.016)),
+                  ba.take(i+1,(.84,.39,.25,.17,.12,.085,.045,.025,.105,.048)),
+                  ba.take(i+1,(1.,.19,.34,.075,.13,.050,.02,.008,.115,.042)));
+    k(i)=i%8;
+    ratio(i)=mix(barRatio(i),bellRatio(i),pipeRatio(i))*(1+.0008*r*r*k(i)*k(i));
+    frequency(i)=min(.44*ma.SR, f0*ratio(i)*(1+.00055*r*impact*(i>0)));
+    lifetime(i)=(.81+.35*r)*pow(2,1.28*decay)/(1+.18*k(i)+.082*k(i)*k(i));
+    // A soft/pitched mallet modifies contact duration and strike position.
+    // The incoming sample is already the actual firmware excitation.
+    mallet=(force+.70*exchange) : fi.lowpass(2,min(14800,5300*pow(2,.73*contact)));
+    pickup(i)=1+(i>0)*.72*(cos(.61*i+1.7*contact*i)-cos(.61*i));
+    // The difference of a short and a long modal impulse gives each emitted
+    // partial a finite radiation onset. Each strike excites fresh state while
+    // the previous strike's ringing current continues.
+    bend(i)=gain*(long-.96*short) with {
+        long=mallet : regmode.modeFilter(frequency(i),lifetime(i),1);
+        short=mallet : regmode.modeFilter(frequency(i),(.039-.012*contact)/(1+.13*k(i)),1);
+        gain=.069*levels(i)*pickup(i)*pow(2,.68*contact*min(1,k(i)/3.))*min(1,max(0,(18300-frequency(i))/2200));
+    };
+    // Weak sympathetic partials answer a hard stroke; all components decay
+    // on their own. Pure metal carries no broadband or self-excited loop.
+    duplex=(mallet : regmode.modeFilter(f0*3.967,1.17*pow(2,.42*decay),.063));
+};

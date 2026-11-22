@@ -1,0 +1,89 @@
+// The original voiced-tract / weak secondary lip remains the central body.
+// Side geometries change formant positions and the acoustic termination.
+import("stdfaust.lib");
+
+throat(force,exchange,note,r,impact,gate,sag,geometry,material,contact)=
+    (1-.28*hot*hot)*(ordinary*8.2*tract+
+    (.60*rounded*roundVoice+.80*front*frontVoice+2.30*reed*reedTube+
+     1.35*horn*bell+1.32*pipe*flue)/divisor) with {
+    bounded(x)=x/(1+abs(x));
+    pos(v)=min(1,max(0,v/.86));
+    rounded=pos(-geometry);front=pos(geometry);
+    reed=pos(-material);horn=pos(material);pipe=pos(contact);
+    total=rounded+front+reed+horn+pipe;
+    divisor=max(1,total);ordinary=max(0,1-total);
+tractMode(voice,position,count,i,f)=fi.resonbp(center,q,amp/q) with {
+    grid(values)=a+(o-a)*min(1,position*2)+(ee-o)*max(0,position*2-1)
+    with { a=ba.take(voice*count+1,values); o=ba.take(voice*count+4,values);
+           ee=ba.take(voice*count+3,values); };
+    base=grid(pm.formantValues.f(i)) : pm.autobendFreq(i,f,voice);
+    center=base;
+    width=grid(pm.formantValues.bw(i));
+    q=(center/width)*(1+.24*r);
+    gain(0)=1;
+    gain(n)=grid(pm.formantValues.g(n));
+    amp=gain(i)*(1+r*((i==1)*1.5+(i==2)*.75));
+};
+
+    // The FM-1 reed is the sole carrier. Air returns from the fractional bore
+    // to the pressure-dependent reed aperture before the five tract formants.
+    available=1-.68*sag;
+    source=(force*available) : fi.lowpass(1,1300+1540*(1+0.)+.85*note);
+    // A secondary lip and short, reflecting bore share this pressure stream.
+    // A driven lip experiences negative damping only above the pressure knee.
+    // Its amplitude limits the pressure gain, while the prior reed pulse seeds
+    // it. With zero drive and an initially empty tract it cannot start itself.
+    hot=max(0,(r-.30)/.70);
+    // A keyed upper bore resonance carries the overblown lip energy. An
+    // incommensurate low lip mode created an audible lower pitch at high K3.
+    lf=note*(2+.0025*hot-.003*sag);
+    lipField(input)=tip letrec {
+        'tip=growth(tip,vel)*(co*tip-sn*vel)+.00013*input+.000035*hot*reflection;
+        'vel=growth(tip,vel)*(sn*tip+co*vel);
+        'reflection=tip : de.fdelay(4096,min(4094,ma.SR/(4*lf))) : fi.lowpass(1,2850);
+    } with {
+        co=cos(2*ma.PI*lf/ma.SR);sn=sin(2*ma.PI*lf/ma.SR);
+        growth(a,b)=1+(122*gate*available*hot-32-175*e/(.095+e))/ma.SR
+        with {e=a*a+b*b;};
+    };
+    lip=lipField(source*17+exchange);
+    // One-sided lip opening operates locally on the source. The radiated
+    // acoustic waveform keeps linear headroom.
+    jetFlow=(max(0,.075+lip)-.075)*available;
+    air=(closure ~ _) with {
+        closure(previous,input)=input+.22*r*bounded(3*returnWave)*aperture with {
+            returnWave=previous : de.fdelay(4096,min(4094,.503*ma.SR/note));
+            aperture=(1-.51*sag)*pm.clarinetReed(.36+.25*r+.11*sag,
+                                      .25*gate-.3*returnWave+.14*0.+.16*hot*lip);
+        };
+    };
+    pulse=(source*17*(1+3.2*hot*lip)+1.12*hot*jetFlow+exchange*.08):air:fi.dcblockerat(28);
+    tract=pulse : pm.formantFilterbank(4,min(1,r+.53*sag*(1-r)),tractMode,note);
+
+    // Fixed tract poles preserve vowel identity when the keyboard changes.
+    reson(f,bw,g)=fi.resonbp(f,f/bw,g/(f/bw));
+    roundVoice=pulse <: reson(305,66,5.7),reson(820,83,2.35),
+        reson(2250,132,.47),reson(2870,170,.25),reson(3650,210,.08) :> _;
+    frontVoice=pulse <: reson(285,65,4.1),reson(2280,108,5.9),
+        reson(3030,138,2.2),reson(3380,168,.85),reson(3870,195,.34) :> _;
+    // The half-period reflection cancels even modes of a stopped cylinder.
+    // The generated pressure already includes the nonlinear single reed.
+    halfPeriod=min(4093.,.5*ma.SR/note);
+    odds=.5*(pulse-.88*(pulse:de.fdelay(4096,halfPeriod)));
+    reedTube=(odds:fi.lowpass(2,2950+980*r)) <:
+        *(.65),reson(3*note,.35*note,.69),reson(5*note,.48*note,.33) :> _;
+    // Lip pressure radiates through an expanding bell, with the low end
+    // attenuated by its radiation cutoff; no waveshaper on the output.
+    lipPressure=pulse+.13*hot*jetFlow;
+    bore=lipPressure <: reson(note,.21*note,1.24),reson(2*note,.32*note,1.45),
+        reson(3*note,.40*note,.43),reson(4*note,.54*note,.21) :> _;
+    // A short radial bell path admits a small portion of high-pressure buzz,
+    // above the conical bore's first three dominant longitudinal resonances.
+    flare=(lipPressure:fi.highpass(1,650+100*r)) <:
+        *(.045),reson(1170,510,.17),reson(2100,740,.090) :> _;
+    bell=bore+flare;
+    // An open tube's fundamental and second longitudinal mode share the
+    // keyed breath stream. Air leakage is the measured excitation above it.
+    flue=(pulse <: reson(note,max(7,.09*note),2.2),reson(2*note,.19*note,.50),
+        reson(3.01*note,.26*note,.21) :> _)+.085*(force:fi.highpass(2,1800));
+};

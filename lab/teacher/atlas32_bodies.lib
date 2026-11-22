@@ -1,0 +1,50 @@
+// Keyed metal/wood bars, loaded drums and upper-register wooden strings.
+import("stdfaust.lib");
+m=library("register_mode.lib");
+
+bars(u,exchange,n,r,impact,celesta,xyl,mt,md,mc,st,sd,sc)=port*.071*(bar+.34*box) with {
+    mass=celesta+xyl;port=sqrt(mass);steel=celesta/max(.000001,mass);
+    life=(.38+.93*steel)*pow(2,.65*(steel*md+(1-steel)*sd));
+    p=steel*mc+(1-steel)*sc;
+    src=port*(u+.015*exchange):fi.lowpass(2,min(14800,(2900+4200*(1-steel))*pow(2,.81*p)));
+    // Tapered hardwood and steel keep a stable first mode. Tuning the upper
+    // flexural modes and resonator changes the body at the same keyboard note.
+    r2=(3.01+.20*st)*(1-steel)+(3.78+.32*mt)*steel;
+    r3=(6.06+.58*st)*(1-steel)+(8.12+.83*mt)*steel;
+    mode(k,ratio,loss,amp)=m.modeFilter(min(.43*ma.SR,n*ratio),life*loss*(1+.17*r),amp);
+    bar=src <: mode(0,1,1,.87),mode(1,r2,.52,.61*pow(2,.51*p)),
+        mode(2,r3,.31,.32*pow(2,.73*p)),mode(3,11.4+.7*mt,.19,.13*pow(2,p)) :> _;
+    box=bar:fi.resonbp(n*(1+.025*sc),2.8+steel,1/(2.8+steel));
+};
+
+tabla(u,exchange,n,r,impact,gate,weight,tune,decay,contact)=port*.081*(head+.24*bowl) with {
+    port=sqrt(weight);
+    strike=port*(u+.014*exchange):fi.lowpass(2,min(13800,(2450+3000*(.5+.5*contact))*pow(2,.27*r)));
+    slide=1+(.04+.13*r+.035*tune)*pow(impact,2.25)-.014*max(0,gate-.55);
+    life=(.69+.18*r)*pow(2,.72*decay);
+    mode(i)=m.modeFilter(min(.43*ma.SR,n*ratio*slide),life/(1+.18*i+.012*i*i),amp) with {
+        k=i+1.; load=1+.013*tune*(k-1);
+        // A centrally loaded membrane gathers the low modes into a nearly
+        // harmonic group. The split upper radials keep the hand-drum buzz.
+        ratio=k*load*(1+.008*((i%3)-1))*(i>0)+(i==0);
+        amp=sin(ma.PI*k*(.18+.064*contact))/(.53*pow(k,.87));
+    };
+    head=strike<:par(i,14,mode(i)):>_;
+    bowl=head:fi.resonbp(max(52,n*(.76+.10*tune)),2.7,.37);
+};
+
+upperbow(u,exchange,n,r,impact,gate,violin,viola,shape,loss,point)=port*.034*radiated with {
+    mass=violin+viola;port=sqrt(mass);dark=viola/max(.000001,mass);
+    position=max(.055,min(.35,.144+.045*dark+.055*point));
+    len=max(.05,pm.f2l(n)-pm.speedOfSound*11.79/ma.SR);
+    pressure=min(.96,.35+.27*r+.10*point+.045*loss);
+    speed=(port*(gate*(.19+.035*shape)+.039*u+.015*exchange)):si.smooth(ba.tau2pole(.022+.012*dark));
+    stick=pm.endChain(pm.chain(pm.violinNuts:pm.stringSegment(14,len*position):
+          pm.violinBow(pressure,speed):pm.stringSegment(14,len*(1-position)):pm.violinBridge:pm.out));
+    peak(f,q,g)=fi.resonbp(f,q,g/q);
+    air=(280-57*dark)*pow(2,.15*shape);
+    low=(453-86*dark)*pow(2,.12*loss);
+    bridge=(2620-590*dark)*pow(2,.11*point);
+    radiated=stick<:*(.47),peak(air,3.1,.55),peak(low,4.8,.95),
+        peak(low*1.27,4.2,.77),peak(bridge,2.2,1.25+.48*r),peak(bridge*1.6,2.5,.44):>_;
+};

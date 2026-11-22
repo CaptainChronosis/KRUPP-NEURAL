@@ -1,0 +1,46 @@
+// Piano, guitar, harpsichord, harp, pizzicato bass and banjo share a bridge.
+// Coupled wires use stiff-string modal frequencies, different contact forces,
+// loss distributions and real soundboard / air or membrane termination.
+import("stdfaust.lib");
+m=library("register_mode.lib");
+
+bank(u,exchange,n,r,impact,gate,piano,guitar,jack,harp,bass,banjo,
+     metalTune,metalDamp,metalContact,skinTune,skinDamp,skinContact,
+     wireTune,wireDamp,wireContact)=port*pickup with {
+    mass=piano+guitar+jack+harp+bass+banjo; port=sqrt(mass);
+    blend(p,g,j,h,b,bj)=(piano*p+guitar*g+jack*j+harp*h+bass*b+banjo*bj)/max(.000001,mass);
+    f=min(.42*ma.SR,max(32,n));
+    // The plectrum or felt only contacts the wire near the attack. The
+    // damped wire remains free to persist; no envelope gates its output.
+    trigger=max(0,impact-impact');
+    contact=trigger:si.smooth(ba.tau2pole(.0012));
+    striker=contact:fi.lowpass(1,1900);
+    pressure=sqrt(max(0,(u*u):si.smooth(ba.tau2pole(.002))));
+    local=port*((.018+22*striker)*u+4.0*striker*min(.045,pressure)+.012*exchange);
+    pluckPoint=max(.045,min(.43,blend(.108,.20,.076,.28,.25,.12)+.044*wireContact+.025*metalContact));
+    contactHz=blend(4300,3700,11500,4200,1600,9400)*pow(2,.78*wireContact+.35*metalContact);
+    drive=local:fi.lowpass(2,max(50,min(16800,contactHz)));
+    stiffness=max(.000003,blend(.00030,.000075,.00015,.000055,.00044,.00012)*pow(2,1.4*wireTune+.5*metalTune));
+    life=blend(1.55,1.05,.79,1.85,.92,.55)*pow(2,.78*wireDamp+.23*metalDamp);
+    released=1-.22*(1-gate)*blend(1,.07,.9,.03,.27,.03);
+    mode(i,detune) = m.modeFilter(freq,t60,amp) with {
+        k=i+1.; freq=min(.43*ma.SR,f*k*sqrt((1+stiffness*k*k)/(1+stiffness))*detune);
+        t60=max(.036,life*released/(1+.087*k+.025*k*k)*(1+.25*r));
+        angle=k*ma.PI*pluckPoint;
+        amp=sin(angle)/(sin(ma.PI*pluckPoint)*pow(k,blend(.85,1.16,.58,1.23,1.45,.86)));
+    };
+    central=drive<:par(i,14,mode(i,1.)):>_;
+    cents=blend(1.45,.21,1.95,.35,.26,.40)+.45*metalTune;
+    accompanist=drive<:par(i,7,mode(i,pow(2,cents/1200))):>_;
+    opposite=drive<:par(i,5,mode(i,pow(2,-.72*cents/1200))):>_;
+    wire=central+blend(.38,.03,.17,.15,.015,.07)*accompanist+blend(.19,.0,.03,.025,.0,.0)*opposite;
+    // Peak-admittance normalization keeps two coupled resonators from
+    // multiplying their quality factors at the same frequency.
+    bodyPeak(freq,q,g)=fi.resonbp(max(30,min(.43*ma.SR,freq)),q,g/q);
+    a0=blend(142,102,185,162,69,213)*pow(2,.26*skinTune);
+    a1=blend(480,211,395,315,153,570)*pow(2,.19*skinContact);
+    q=2.2+.55*skinDamp;
+    board=wire<:_,bodyPeak(a0,q,.84),bodyPeak(a1,3.7,.60),bodyPeak(1.92*a1,4.2,.41):>_;
+    head=wire<:bodyPeak(f*1.60,4,.95),bodyPeak(f*2.16,5,.72),bodyPeak(f*2.64,5.7,.45):>_;
+    pickup=.077*(board+blend(0,0,0,0,0,.97)*head);
+};

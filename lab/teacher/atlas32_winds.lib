@@ -1,0 +1,40 @@
+// A pressure valve drives a bore with cylindrical/open/conical terminations.
+// Mouthpiece, radiation and input aperture move together during a crossing.
+import("stdfaust.lib");
+bank(u,exchange,n,key,r,impact,gate,sax,clar,doub,trump,flute,free,metalTune,shape,damp,contact)=
+    port*(horn+direct) with {
+    mass=sax+clar+doub+trump+flute+free;port=sqrt(mass);den=max(.000001,mass);
+    mix(a,b,c,d,e,f)=(sax*a+clar*b+doub*c+trump*d+flute*e+free*f)/den;
+    bounded(x)=x/(1+abs(x));
+    breath=port*min(1.2,135*sqrt(max(0,u*u:si.smooth(ba.tau2pole(.015)))))*
+            (gate:si.smooth(ba.tau2pole(.016+.012*mix(0,0,0,1,.4,0))));
+    phase=os.phasor(1,key);sine=sin(2*ma.PI*phase);
+    // Single and double reeds close under pressure. The brass lip opens
+    // against it; the jet is smooth with a short delayed edge interaction.
+    width=max(.10,min(.84,mix(.48,.47,.27,.36,.60,.39)+.065*contact-.048*r));
+    wave=sin(ma.PI*min(1,phase/width));
+    reedDrive=(2*wave-1)*breath;
+    brassDrive=breath*(.70*sine+.32*max(0,sine+(.25+.21*r)*sin(4*ma.PI*phase)));
+    jet=breath*(.91*sine+.12*sin(4*ma.PI*phase+.21*shape)*(1+.28*r));
+    thin=breath*(2*min(1,phase/width)-1);
+    drive=mix(reedDrive,reedDrive,reedDrive,brassDrive,jet,thin);
+    filtered=(u:fi.highpass(1,2150))*port*mix(.25,.16,.19,.10,1.2,.38);
+    // Feedback admittance remains below one at every endpoint and at
+    // interpolated ports. The external key clocks the air driver.
+    travel=ma.SR/max(48,n);
+    reflection=mix(.29,-.35,.32,.26,.30,.045)*(1+.14*r+.07*damp);
+    bore(prev,input)=input+reflection*(prev:de.fdelay(8192,min(8190,travel*mix(1,.5,1,1,1,1))):
+        fi.lowpass(1,min(15800,(3200+4100*(.5+.5*shape))*pow(2,.53*contact))));
+    boreIn=drive+.09*filtered+.043*port*exchange;
+    tube=boreIn:(bore~_);
+    delay=de.fdelay(8192,min(8190,.5*travel),tube);
+    odd=.5*(tube-delay);
+    jetVent=tube-.47*(tube:de.fdelay(8192,min(8190,.24*travel)));
+    path=mix(tube,.13*tube+.87*odd,.63*tube+.37*odd,tube,jetVent,tube);
+    bellHz=mix(1470,1180,2250,1730,1920,1580)*pow(2,.27*shape+.09*metalTune);
+    peak(f,q,g)=fi.resonbp(max(32,min(16500,f)),q,g/q);
+    body=path<:*(mix(.49,.49,.29,.47,.65,.32)),peak(bellHz,2.8,mix(.80,.37,1.65,.98,.29,1.09)),
+         peak(2.1*bellHz,3.1,mix(.32,.11,.71,.52,.12,.62)):>_;
+    horn=.37*(body:fi.lowpass(2,max(55,min(16900,bellHz*(3.3+.8*r+.29*contact)))));
+    direct=.038*filtered;
+};

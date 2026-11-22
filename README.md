@@ -16,4 +16,6 @@ The instrument synthesizes each sample on the FM-1. Six small neural decoders an
 
 Original Faust performances supplied the learner's audio targets. Acoustic recordings set the reference positions and timbres during teacher calibration. The trained parameters travel in the firmware.
 
-[Field manual (PDF)](docs/Field-manual.pdf) · [Editable manual](docs/Field-manual.md)
+[Windows x64 installer](https://raw.githubusercontent.com/CaptainChronosis/KRUPP-NEURAL/main/downloads/KRUPP-NEURAL-V9-Windows.zip) · [Firmware](https://raw.githubusercontent.com/CaptainChronosis/KRUPP-NEURAL/main/downloads/krupp-9.0.0.fwsc) · [Field manual](docs/Field-manual.pdf) · [Editable manual](docs/Field-manual.md)
+
+[FM-1 source and weights](firmware/source) · [Faust teacher and training code](lab) · [Build notes](BUILD.md)

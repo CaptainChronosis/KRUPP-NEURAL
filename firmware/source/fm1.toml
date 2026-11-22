@@ -1,0 +1,16 @@
+name = "KRUPP"
+id_prefix = "FM-1_2912"
+usb_manufacturer = "XX29"
+usb_product = "KRUPP BRIDGE"
+ble = false
+cpu2 = true
+cpu2_fallback = true
+usb_audio_in = true
+usb_audio_out = false
+usb_audio_first = true
+o2 = ["krupp.c", "exciter.c", "voices.c", "bridge.c"]
+o2_cflags = ["-DKN_PI32"]
+words = "words.tsv"
+fontset = "VT323"
+gen = ["../../XENOLITH/source/tools/gen_vt323.py {gen}/felucca_font.h"]
+licence = "XX29 instrument; fm1-base MPL-2.0, VT323 OFL-1.1; see distribution notices"

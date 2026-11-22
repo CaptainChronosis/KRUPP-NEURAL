@@ -1,0 +1,11 @@
+{
+  "version": "9.0.0",
+  "verified_target": "FM-1_2912090000",
+  "package_sha256": "180cf3ad06cac9d16d94d26881776a42f81aefa9aa4786ce8e60ff848f795e74",
+  "package_bytes": 611496,
+  "rebuilt_from_public_tree": true,
+  "platform_commit": "d8ff8f41aa511e03d70a7c565c9fa0f1dd18ae2f",
+  "bsp_commit": "305c372c3ec18f3917744e608998a0d7fd700135",
+  "compiler_sha256": "d4bc97cf421c1ccc373dd8924ce88720ff7457b3f1478d15df4aeda6ae923bce",
+  "method": "Two pinned Git archives, supplied platform overrides, exact public app source and weights, Windows JieLi 2.5.3 pi32v2 and release build."
+}

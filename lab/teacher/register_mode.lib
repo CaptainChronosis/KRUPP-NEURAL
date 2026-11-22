@@ -1,0 +1,14 @@
+// Transfer-equivalent to pm.modeFilter for constant frequency and lifetime.
+// In a retuned direct-form biquad the two saved output samples no longer
+// describe the same displacement and velocity. Carry a quadrature pair
+// through an explicit damped rotation; its norm scales by radius at zero input.
+import("stdfaust.lib");
+modeFilter(freq,t60,gain,input)=gain*(input+delayed) with {
+    omega=2*ma.PI*max(18,min(.475*ma.SR,freq))/ma.SR;
+    r=exp(-6.907755278982137/(max(.006,t60)*ma.SR));
+    cs=r*cos(omega);sn=r*sin(omega);
+    // Cancels the first numerator coefficient; the second becomes -1.
+    bi=(1-r*r+2*sn*sn)/sn;
+    rotate(a,b,u)=cs*a-sn*b+2*cs*u,sn*a+cs*b+bi*u;
+    delayed=input:(rotate~(_,_)):_,! : mem;
+};
