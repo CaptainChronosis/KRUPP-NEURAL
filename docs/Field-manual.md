@@ -4,22 +4,7 @@
 
 Start with RECURRENT RESONANCE at 30 and MEMORY SWEEP at 32. Press a key. Hold it while moving Y from top to bottom to hear a struck attack give way to sustained excitation. On metal and skin, retrigger the key to hear the new attack.
 
-```text
-              LATENT X  ------------------------>
-          METAL                                 SKIN
-        glockenspiel     marimba / plucked     timpani
-       +---------------------------------------------+
-   Y   |  .-----o         o--------o                 |
-   |   |   \   / \       / \      /                  |
-   |   |    o-----o-----o---o----o        struck     |
-   |   |     \   /       \   \  /                    |
-   v   |      o----o------o---o         sustained    |
-       +---------------------------------------------+
-          BOW                                  THROAT
-        bowed cello                            sung vowel
-```
-
-The four names mark the ends of a continuous playing surface. Guitar, piano, flute and the other landmarks sit along the way. The lines above illustrate adjacency. On the FIELD screen the mesh shows a summary of body parameters, and local light follows playing energy.
+The FIELD screen shows the current position and the body's response to playing. The next page gives an instrument index and the knob values for returning to each measured position.
 
 ### Four knobs
 
@@ -29,7 +14,26 @@ The four names mark the ends of a continuous playing surface. Guitar, piano, flu
 
 **MEMORY SWEEP** moves smoothly between six stored realizations. Both ends are playable. A stationary control recalls the same blend in manual play. Sweep it slowly on a held vowel, or compare repeated strikes at two settings.
 
-## 02 / Front panel
+### Two routes through the interior
+
+```text
+  PLUCKED STRINGS                 A COUPLED MEMBRANE
+  17 Piano          63 / 45       25 Tabla         87 / 00
+     |                               |
+     +-- 18 Guitar  75 / 50          +-- 22 Banjo 107 / 30
+     |                               |
+     +-- 20 Harp    56 / 57          +-- 02 Kettle 127 / 00
+```
+
+For the string route, set X to 65 and Y to 51. This falls near the middle of the piano, guitar and harp triangle. Repeat one pitch as you move toward each vertex. For the membrane route, start at 107 / 10 and play short strikes. Take the same path again with resonance above 30.
+
+## 02 / Acoustic instrument atlas
+
+![32 instrument coordinates and 49 triangles, with numbered X/Y settings](Acoustic-atlas.png)
+
+Follow the numbered positions on a 0-127 knob scale. Small dots locate the 600 held-out recordings from audio alone. Lines join the landmarks that the Faust score traverses. Four nearby landmarks contribute smoothly to each intermediate teacher body.
+
+## 03 / Front panel
 
 ```text
          HOME     display          PLAY     drone latch
@@ -55,7 +59,7 @@ Turn **PRESET** to set the voice limit within the current mode. Turn **ALGORITHM
 
 **LFO / Atlas walk** starts autonomous playing. A note's decay helps time the next event. X/Y attract the walk toward your chosen neighborhood, resonance sets its starting colour, and MEMORY SWEEP changes the spread. The last local key sets its pitch center. Press LFO again to return to the four manual controls.
 
-## 03 / Under the glass
+## 04 / Under the glass
 
 ```text
      X,Y ---> six 2 x 32 x 54 decoders      MEMORY SWEEP
