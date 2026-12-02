@@ -1,6 +1,6 @@
 # KRUPP-NEURAL
 
-Four parameter neural net controlled modal resonator synth engine for FM-1 fro creating novel instrument modelling from four archetypes (METAL, SKIN, BOW and VOICE).
+Four parameter neural net controlled modal resonator synth engine for creating novel instrument modelling from four archetypes (METAL, SKIN, BOW and VOICE) on the MVAVE FM-1.
 
 ![KRUPP-NEURAL tube and crossbar artwork](docs/card.png)
 
